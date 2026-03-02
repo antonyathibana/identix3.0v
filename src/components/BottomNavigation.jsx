@@ -1,11 +1,13 @@
 import { motion } from "framer-motion";
 import { 
+  LayoutDashboard,
   Search, 
   Key
 } from "lucide-react";
 
 const BottomNavigation = ({ currentView, onNavigate }) => {
   const navItems = [
+    { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
     { id: 'scanner', label: 'Scan', icon: Search },
     { id: 'password', label: 'Password', icon: Key },
   ];

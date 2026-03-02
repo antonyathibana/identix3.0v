@@ -9,15 +9,27 @@ import RegistrationScreen from "./components/RegistrationScreen";
 import Scanner from "./components/Scanner";
 import Results from "./components/Results";
 import PasswordAnalyzer from "./components/PasswordAnalyzer";
+import Dashboard from "./components/Dashboard";
 import BottomNavigation from "./components/BottomNavigation";
 import { generateBreachReport } from "./utils/simulationEngine";
 
 function App() {
   const [appState, setAppState] = useState("splash"); // splash, auth, main
   const [authView, setAuthView] = useState("login"); // login, register
-  const [currentView, setCurrentView] = useState("scanner");
+  const [currentView, setCurrentView] = useState("dashboard");
   const [scanResult, setScanResult] = useState(null);
   const [reportData, setReportData] = useState(null);
+  
+  // Search history with localStorage persistence
+  const [searchHistory, setSearchHistory] = useState(() => {
+    const saved = localStorage.getItem('identix_search_history');
+    return saved ? JSON.parse(saved) : [];
+  });
+
+  // Save search history to localStorage
+  useEffect(() => {
+    localStorage.setItem('identix_search_history', JSON.stringify(searchHistory));
+  }, [searchHistory]);
 
   // Handle splash screen completion
   const handleSplashComplete = () => {
@@ -27,13 +39,13 @@ function App() {
   // Handle login
   const handleLogin = () => {
     setAppState("main");
-    setCurrentView("scanner");
+    setCurrentView("dashboard");
   };
 
   // Handle register
   const handleRegister = () => {
     setAppState("main");
-    setCurrentView("scanner");
+    setCurrentView("dashboard");
   };
 
   // Navigation
@@ -41,18 +53,44 @@ function App() {
     setCurrentView(view);
   };
 
+  // Add to search history
+  const addToSearchHistory = (target, reportData) => {
+    const newEntry = {
+      id: Date.now(),
+      target: target,
+      date: new Date().toISOString(),
+      breachCount: reportData?.breaches?.length || 0,
+      riskLevel: reportData?.riskLevel || 'unknown',
+      data: reportData
+    };
+    setSearchHistory(prev => [newEntry, ...prev]);
+  };
+
+  // Clear search history
+  const clearSearchHistory = () => {
+    setSearchHistory([]);
+  };
+
+  // View previous scan from history
+  const handleViewScan = (scanItem) => {
+    setScanResult(scanItem.target);
+    setReportData(scanItem.data);
+    setCurrentView("results");
+  };
+
   // Scan functions
   const handleScanComplete = (target) => {
     const data = generateBreachReport(target);
     setScanResult(target);
     setReportData(data);
+    addToSearchHistory(target, data);
     setCurrentView("results");
   };
 
   const handleReset = () => {
     setScanResult(null);
     setReportData(null);
-    setCurrentView("scanner");
+    setCurrentView("dashboard");
   };
 
   // Render auth screens
@@ -76,6 +114,15 @@ function App() {
   // Render main content
   const renderMainContent = () => {
     switch (currentView) {
+      case "dashboard":
+        return (
+          <Dashboard 
+            searchHistory={searchHistory}
+            onViewScan={handleViewScan}
+            onClearHistory={clearSearchHistory}
+          />
+        );
+      
       case "scanner":
         return (
           <div className="space-y-6 pt-6">
@@ -211,7 +258,7 @@ function App() {
               <header className="hidden md:flex items-center justify-between px-6 py-4 border-b border-brand-border/50 backdrop-blur-sm sticky top-0 z-40 bg-brand-deep/80">
                 <div 
                   className="flex items-center gap-3 cursor-pointer"
-                  onClick={() => setCurrentView("scanner")}
+                  onClick={() => setCurrentView("dashboard")}
                 >
                   <div className="relative">
                     <div className="absolute inset-0 bg-gradient-to-r from-primary-500 to-secondary-500 rounded-xl blur-md opacity-50" />
@@ -225,6 +272,7 @@ function App() {
                 {/* Desktop Nav */}
                 <nav className="flex gap-1 bg-brand-card/50 backdrop-blur-sm p-1.5 rounded-xl border border-brand-border">
                   {[
+                    { id: 'dashboard', label: 'Dashboard' },
                     { id: 'scanner', label: 'Scanner' },
                     { id: 'password', label: 'Password' },
                   ].map((item) => (
